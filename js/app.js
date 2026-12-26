@@ -8,20 +8,25 @@ function home() {
   app.innerHTML = `<h1>Возьмите упаковку с полки</h1>
     <p>В каждой — группа препаратов, конспект и две игры. Ячейки блистера заполняются, когда препарат выучен.</p>
     <div class="stat"><span><b>${k}</b>из ${all} карточек выучено</span></div>
+    <section class="clinic"><div class="queue">${['strep', 'valve', 'wasp', 'cough'].map(id => face(CASES.find(c => c.id === id).look)).join('')}</div>
+      <div><h2>Приём пациентов</h2><p>Расспросите, найдите скрытое противопоказание и выберите препарат. Решено ${solved(CASES)} из ${CASES.length}.</p><button id="clinic">Начать приём</button></div></section>
     ${m.length ? `<button id="fix">Повторить ошибки: ${m.length}</button>` : ''}
     <nav class="rack" aria-label="Колоды">${ds.map((d, i) => `<div class="slot"><a class="pack" style="${packStyle(i)}" href="#deck-${esc(d.id)}">${packInner(d)}</a></div>`).join('')}
     <div class="slot"><a class="pack" style="--c:var(--paper);--t:#2b0b1c" href="#new"><span class="top">+</span><span class="bot">Своя колода<small>Из вашего конспекта</small></span></a></div></nav>`;
+  $('#clinic').onclick = () => startCases();
   if (m.length) $('#fix').onclick = () => startCards(shuffle(m), 'Работа над ошибками');
 }
 
 function deckView(d) {
+  const cs = casesFor(d);
   const i = allDecks().findIndex(x => x.id === d.id), S = Store.s, rec = g => S.best[d.id + ':' + g] ? ` Рекорд: ${S.best[d.id + ':' + g]}.` : '';
   app.innerHTML = `<a href="#home" class="btn ghost">Ко всем колодам</a>
     <div class="deck"><div class="pack" style="${packStyle(i)}">${packInner(d)}</div><div><h1>${esc(d.n)}</h1>
     <p>${plural(d.items.length, 'карточка', 'карточки', 'карточек')}, ${plural(d.g.length, 'группа', 'группы', 'групп')}. Выучено ${learned(d)}.</p>
     <div class="games"><button class="g1" id="g1"><b>Смена в аптеке</b><span>Разложите упаковки по ящикам.${rec('sort')}</span></button>
     <button class="g2" id="g2"><b>Кровоток</b><span>Ведите капсулу к верному ответу.${rec('run')}</span></button>
-    <button class="g3" id="g3"><b>Карточки</b><span>Вспоминайте без спешки.</span></button></div>
+    <button class="g3" id="g3"><b>Карточки</b><span>Вспоминайте без спешки.</span></button>
+    ${cs.length ? `<button class="g4" id="g4"><b>Приём</b><span>Клинические случаи. Решено ${solved(cs)} из ${cs.length}.</span></button>` : ''}</div>
     <div class="opts"><label class="opt"><input type="checkbox" id="timer" ${S.timer ? 'checked' : ''}>Смена на время, 60 секунд</label><label class="opt"><input type="checkbox" id="hints" ${S.hints ? 'checked' : ''}>Подсказки на ящиках</label></div></div></div>
     <h2>Конспект</h2>
     ${d.g.map((c, ci) => `<details ${ci ? '' : 'open'}><summary>${esc(c.n)}${c.h ? `<span>${esc(c.h)}</span>` : ''}</summary><div>${c.m ? `<p>${esc(c.m)}</p>` : ''}${c.e ? `<p><b>Важно.</b> ${esc(c.e)}</p>` : ''}
@@ -29,6 +34,7 @@ function deckView(d) {
     ${d.own ? '<div class="row" style="margin-top:20px"><button class="ghost" id="edit">Изменить колоду</button><button class="ghost" id="del">Удалить колоду</button></div>' : ''}`;
   $('#g1').onclick = () => startSort(d); $('#g2').onclick = () => startRunner(d);
   $('#g3').onclick = () => startCards(pick(d, 15).map(item => ({ item, deck: d })), d.n);
+  if (cs.length) $('#g4').onclick = () => startCases(d);
   $('#timer').onchange = e => { S.timer = e.target.checked; Store.save(); };
   $('#hints').onchange = e => { S.hints = e.target.checked; Store.save(); };
   if (d.own) {

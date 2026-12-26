@@ -8,7 +8,7 @@ const COLORS = ['var(--tomato)', 'var(--blue)', 'var(--yellow)', 'var(--teal)', 
 
 // box: 0 — не знаю, 2 и выше — выучено; miss — последний ответ был ошибочным
 const Store = {
-  s: { box: {}, miss: {}, best: {}, own: [], sound: true, timer: true, hints: true },
+  s: { box: {}, miss: {}, best: {}, cases: {}, own: [], sound: true, timer: true, hints: true },
   load() { try { Object.assign(this.s, JSON.parse(localStorage.getItem('clingame') || '{}')); } catch { /* хранилище недоступно */ } },
   save() { try { localStorage.setItem('clingame', JSON.stringify(this.s)); return true; } catch { return false; } },
   mark(item, ok) {
@@ -61,7 +61,7 @@ function results(d, r) {
   app.innerHTML = `<section class="play"><h1>${r.title}</h1><p class="score">${r.score}</p>
     <p>${rec ? 'Новый рекорд. ' : 'Рекорд: ' + (Store.s.best[d.id + ':' + r.game] || 0) + '. '}${r.text}</p>
     ${r.miss.length ? `<h2>Что повторить</h2><ul class="miss">${r.miss.map(m => `<li><b>${esc(m.title)}</b><br>${esc(m.why)}</li>`).join('')}</ul>` : '<p>Ни одной ошибки.</p>'}
-    <div class="row"><button id="again">Сыграть ещё</button><a class="btn ghost" href="#deck-${esc(d.id)}" id="back">К колоде</a></div></section>`;
+    <div class="row"><button id="again">Сыграть ещё</button><a class="btn ghost" href="#deck-${esc(d.id)}" id="back">${r.back || 'К колоде'}</a></div></section>`;
   $('#again').onclick = r.again;
   $('#back').onclick = e => { e.preventDefault(); route(); };
   scrollTo(0, 0);
