@@ -21,7 +21,7 @@ GitHub Pages: Settings → Pages → Deploy from a branch → выберите �
 
 ## 3. Включить «Поделиться»
 
-В `js/config.js` впишите `const APP_LINK = 'https://t.me/<username бота>';`.
+Ссылка на бота задана в `js/config.js` (`APP_LINK`). Если смените бота, поправьте её там.
 Ссылка `https://t.me/<бот>?startapp=deck-pain` сразу открывает колоду. Идентификаторы колод — поле `id` в `js/data.js`.
 
 ## Что умеет версия для Telegram (`js/telegram.js`)
