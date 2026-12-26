@@ -35,7 +35,7 @@ const soundButton = () => `<button class="square" data-do="sound" aria-pressed="
 
 // ——— Главный экран ———
 function home() {
-  shift = null; paused = false;
+  shift = null; paused = false; intent = null;
   scene.home();
   const me = cloud.player(), r = rank(store.xp), bad = store.mistakes.length, known = CASES.filter((c) => store.seen[c.id]?.[0]).length;
   screen('home', `
@@ -114,8 +114,14 @@ function found() {
 }
 
 // ——— Смена ———
+let intent = null; // какую смену начать после входа
 function start(mode) {
   if (busy) return;
+  if ((mode === 'shift' || mode === 'hard') && !cloud.player() && !store.owner && !store.guest) {
+    intent = mode;
+    return account({ dataset: { form: 'register' } });
+  }
+  intent = null;
   const depts = mode === 'shift' ? CORE : mode === 'train' ? ALL.filter((d) => trainDepts.includes(d)) : ALL;
   const cases = mode === 'mistakes' ? store.mistakes.map((id) => BY_ID[id]).filter(Boolean) : CASES.filter((c) => depts.includes(c.dept));
   if (!cases.length) return;
@@ -249,21 +255,39 @@ function result() {
 }
 
 // ——— Рейтинг и аккаунт ———
-async function submit(s) {
-  const el = $('#place');
-  const say = (html) => { el.innerHTML = html; };
-  if (!cloud.player()) return say('<button class="link" data-do="account">Войдите</button>, чтобы следующие смены попадали в рейтинг.');
-  if (!s.score) return say('Без верных ответов смена в рейтинг не идёт.');
-  say('Отправляем результат в рейтинг…');
+const waiting = {}; // лучшие смены гостя, по одной на режим: отправим, когда он войдёт
+async function send(s) {
   const id = await s.ticket;
-  if (!id) return say('Смена не попала в рейтинг: в её начале не было связи с сервером.');
+  if (!id) throw new Error('Смена не попала в рейтинг: в её начале не было связи с сервером');
   const log = s.log.map((l) => [l.case.id, l.dept, l.sec]);
   for (let attempt = 0; ; attempt++) {
-    try { await cloud.finishShift(id, log); break; } catch (e) {
-      if (!e.retry || attempt === 3) return say(esc(e.message) + '.');
+    try { return await cloud.finishShift(id, log); } catch (e) {
+      if (!e.retry || attempt === 3) throw e;
       await new Promise((r) => setTimeout(r, 1500 * 2 ** attempt));
     }
   }
+}
+let claimed = null;
+function claim() {
+  const list = Object.values(waiting);
+  if (!list.length || !cloud.player()) return;
+  for (const s of list) delete waiting[s.mode];
+  board.mode = list.at(-1).mode; board.week = false;
+  claimed = Promise.all(list.map((s) => send(s).then(() => '', (e) => `${e.message}. `))).then((r) => r.join(''));
+}
+async function submit(s) {
+  const el = $('#place');
+  const say = (html) => { el.innerHTML = html; };
+  if (!s.score) return say('Без верных ответов смена в рейтинг не идёт.');
+  if (!cloud.player()) {
+    if (!await s.ticket) return say('Нет связи с сервером, поэтому смена не попадёт в рейтинг.');
+    const old = waiting[s.mode];
+    s.at = Date.now();
+    if (!old || s.score >= old.score || s.at - old.at > 30 * 60e3) waiting[s.mode] = s;
+    return say('Вы играете без аккаунта. Выберите ник, и ваш лучший результат появится в рейтинге. <button class="tile" data-do="account" data-form="register"><b>Попасть в рейтинг</b></button>');
+  }
+  say('Отправляем результат в рейтинг…');
+  try { await send(s); } catch (e) { return say(esc(e.message) + '.'); }
   try {
     const mine = (await cloud.leaderboard(s.mode, false)).find((r) => r.me);
     say(`${mine ? `Вы на ${num(mine.place)}-м месте с результатом ${num(mine.score)}.` : 'Результат принят.'} <button class="link" data-do="rating" data-mode="${s.mode}">Открыть рейтинг</button>`);
@@ -285,9 +309,11 @@ async function rating(b) {
     </div>`);
   const el = $('#board');
   try {
+    const trouble = await claimed;
+    claimed = null;
     const rows = await cloud.leaderboard(mode, week);
-    el.innerHTML = (rows.length ? `<ol class="board">${rows.map((r) => `<li class="${r.me ? 'me' : ''}"><b>${num(r.place)}</b><span>${esc(r.nick)}${r.me ? ' (вы)' : ''}</span><small>${r.correct} из ${r.answered}</small><strong>${num(r.score)}</strong></li>`).join('')}</ol>` : '<p>Здесь пока никого. Отработайте смену и займите первое место.</p>')
-      + (cloud.player() ? '' : '<p class="join"><button class="link" data-do="account">Войдите</button>, чтобы попасть в рейтинг.</p>');
+    el.innerHTML = (trouble ? `<p>${esc(trouble)}</p>` : '') + (rows.length ? `<ol class="board">${rows.map((r) => `<li class="${r.me ? 'me' : ''}"><b>${num(r.place)}</b><span>${esc(r.nick)}${r.me ? ' (вы)' : ''}</span><small>${r.correct} из ${r.answered}</small><strong>${num(r.score)}</strong></li>`).join('')}</ol>` : '<p>Здесь пока никого. Отработайте смену и займите первое место.</p>')
+      + (cloud.player() ? '' : '<p class="join"><button class="link" data-do="account" data-form="register">Создайте аккаунт</button>, чтобы попасть в рейтинг.</p>');
   } catch (e) { el.innerHTML = `<p>${esc(e.message)}.</p><button class="tile" data-do="rating"><b>Повторить</b></button>`; }
 }
 
@@ -311,13 +337,14 @@ function account(b) {
   const kind = b?.dataset.form ?? 'login', f = FORMS[kind], typed = $('#nick')?.value ?? '';
   screen('page', `
     <form class="sheet" data-form="${kind}" novalidate><div class="top"><button type="button" class="link" data-do="home">Назад</button></div>
-      <h2>${f.title}</h2>
-      ${kind === 'register' ? '<p>Ник увидят все в рейтинге, поэтому не пишите настоящее имя. Почта не нужна. Прогресс с этого устройства перейдёт в аккаунт.</p>' : ''}
+      <h2>${intent && kind === 'register' ? 'Выберите ник' : f.title}</h2>
+      ${kind === 'register' ? `<p>${intent ? 'С ником ваши смены попадут в общий рейтинг, и друзья увидят результат.' : 'Прогресс с этого устройства перейдёт в аккаунт.'} Почта не нужна. Ник видят все, поэтому не пишите настоящее имя.</p>` : ''}
       <label>Ник<input id="nick" name="username" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="16" value="${esc(typed)}"></label>
       ${kind === 'recover' ? '<label>Код восстановления<input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX"></label>' : ''}
       <label>${f.pass}<input id="pass" type="password" name="password" autocomplete="${kind === 'login' ? 'current-password' : 'new-password'}"></label>
       <p id="problem" class="problem" role="alert"></p>
       <button class="go"><b>${f.go}</b></button>
+      ${intent ? '<button type="button" class="tile" data-do="guest"><b>Играть без рейтинга</b></button>' : ''}
       <div class="links">${f.links.map(([to, name]) => `<button type="button" class="link" data-do="account" data-form="${to}">${name}</button>`).join('')}</div>
     </form>`);
   $('#nick').focus();
@@ -334,9 +361,16 @@ async function sendForm(form) {
     // Код показываем сразу: он уже действует, даже если вход следом не удастся
     if (code) showCode(code);
     await cloud.login(nick, pass).catch((e) => { if (!code) throw e; });
+    claim();
     await cloud.sync().catch(() => {});
-    if (!code && form.isConnected) home();
+    if (!code && form.isConnected) proceed();
   } catch (e) { problem(e.message); go.disabled = false; }
+}
+// После входа: к смене, ради которой входили, к рейтингу с новым результатом или в меню
+function proceed() {
+  if (intent) start(intent);
+  else if (claimed) rating();
+  else home();
 }
 function showCode(code) {
   screen('page', `
@@ -344,7 +378,7 @@ function showCode(code) {
       <p>Если забудете пароль, войти поможет только этот код. Запишите его или сделайте снимок экрана: больше мы его не покажем.</p>
       <output class="code">${esc(code)}</output>
       <button class="tile" data-do="copy" data-code="${esc(code)}"><b>Скопировать</b></button>
-      <button class="go" data-do="home"><b>Код сохранён, продолжить</b></button>
+      <button class="go" data-do="proceed"><b>Код сохранён, продолжить</b></button>
     </div>`);
 }
 // Опасные кнопки срабатывают со второго нажатия
@@ -374,7 +408,8 @@ async function remove(b) {
 
 // ——— Управление ———
 const actions = {
-  home, setup, help, atlas, next, rating, account, remove,
+  home, setup, help, atlas, next, rating, account, remove, proceed,
+  guest: () => { store.guest = true; save(); start(intent); },
   logout: leave,
   copy: async (b) => {
     let done = true;

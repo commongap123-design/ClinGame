@@ -72,8 +72,8 @@ export async function sync() {
 }
 
 // Рейтинг. Сервер сам засекает смену и сам считает очки по присланным ответам.
+// Гостю смену тоже засекаем: он сможет забрать её в течение часа, когда войдёт.
 export async function startShift(mode) {
-  if (!player()) return null;
   const { data, error } = await db.rpc('start_shift', { p_mode: mode });
   return error ? null : data;
 }

@@ -1,5 +1,5 @@
 const KEY = 'clingame.v1';
-const EMPTY = { best: { shift: 0, hard: 0 }, xp: 0, shifts: 0, seen: {}, mistakes: [], sound: true, owner: null };
+const EMPTY = { best: { shift: 0, hard: 0 }, xp: 0, shifts: 0, seen: {}, mistakes: [], sound: true, owner: null, guest: false };
 
 function load() {
   try {
