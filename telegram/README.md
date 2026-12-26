@@ -8,6 +8,8 @@ GitHub Pages: Settings → Pages → Deploy from a branch → выберите �
 
 Страница по этому адресу будет открыта всем.
 
+Сейчас сайт размещён на Vercel: `https://clingame-pharma.vercel.app/` (проект `clingame-pharma`).
+
 ## 2. Создать бота в @BotFather
 
 1. `/newbot` → имя «ClinGame» → свободный username, который заканчивается на `bot`.

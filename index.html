@@ -25,5 +25,19 @@
 <script src="js/cases.js"></script>
 <script src="js/app.js"></script>
 <script src="js/telegram.js"></script>
+<script>
+// Если часть файлов не загрузилась, обновляем страницу один раз, затем показываем кнопку вместо пустого экрана
+{
+  const box = document.getElementById('app');
+  const ok = box.firstElementChild && ['startSort', 'startRunner', 'startCards', 'startCases'].every(f => typeof window[f] === 'function');
+  let tried = true;
+  try { tried = sessionStorage.getItem('clingame-retry'); ok ? sessionStorage.removeItem('clingame-retry') : sessionStorage.setItem('clingame-retry', '1'); } catch { /* без автоповтора */ }
+  if (!ok && !tried) location.reload();
+  else if (!ok) {
+    box.innerHTML = '<h1>Игра загрузилась не полностью</h1><p>Проверьте интернет и обновите страницу. Прогресс сохранён.</p><button id="reload">Обновить</button>';
+    document.getElementById('reload').onclick = () => location.reload();
+  }
+}
+</script>
 </body>
 </html>
