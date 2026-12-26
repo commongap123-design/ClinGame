@@ -1,0 +1,120 @@
+:root{color-scheme:light dark;
+ --bg:light-dark(#ffd3dc,#2a0f1f);--ink:light-dark(#2b0b1c,#ffe9ee);--soft:light-dark(#74384f,#d9a3b5);
+ --card:light-dark(#fff,#43192f);--line:light-dark(#2b0b1c,#ffe9ee);--shelf:light-dark(#fff,#6b2c4b);--shade:light-dark(#efa3b4,#1a0712);
+ --good:light-dark(#08736b,#63dccf);--bad:light-dark(#c2210f,#ff9484);
+ --tomato:#e8402c;--blue:#2445d6;--yellow:#ffc52e;--teal:#0b7f77;--plum:#6a1d4e;--paper:#fff8f6;
+ --big:Unbounded,"Arial Black",sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{height:100%}
+body{margin:0;min-height:100%;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:16px/1.5 "Golos Text",system-ui,sans-serif;overflow-x:clip}
+header,main,footer{width:100%;max-width:1160px;margin-inline:auto;padding-inline:max(16px,3vw)}
+header{display:flex;justify-content:space-between;align-items:center;padding-block:14px}
+main{flex:1}
+footer{padding-block:32px 24px;font-size:14px;color:var(--soft)}
+.logo{display:flex;gap:10px;align-items:center;font:800 18px var(--big);color:var(--ink);text-decoration:none;min-height:44px}
+h1{font:800 clamp(27px,5vw,46px)/1.1 var(--big);margin:.3em 0 .35em;text-wrap:balance;overflow-wrap:anywhere}
+h2{font:800 22px/1.2 "Golos Text",sans-serif;margin:36px 0 12px}
+p{margin:0 0 12px;max-width:66ch}
+.soft{color:var(--soft)}
+button,.btn{font:700 16px/1.2 "Golos Text",sans-serif;min-height:48px;padding:12px 20px;border:0;border-radius:12px;background:var(--ink);color:var(--bg);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;touch-action:manipulation}
+.ghost{background:none;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}
+header .ghost{min-height:44px;padding:8px 14px;font-size:14px}
+:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+[data-theme=dark] :focus-visible{outline-color:var(--yellow)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) :focus-visible{outline-color:var(--yellow)}}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.stat{display:flex;flex-wrap:wrap;gap:6px 28px;margin-bottom:8px}
+.stat b{font:800 20px var(--big);margin-right:6px}
+
+/* витрина */
+.rack{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));row-gap:26px;align-items:end;margin-top:18px}
+.slot{padding:0 8px 0;position:relative;height:100%;display:flex;align-items:end}
+.slot::after{content:"";position:absolute;left:0;right:0;top:100%;height:14px;background:var(--shelf);border-bottom:5px solid var(--shade)}
+.pack{--c:var(--tomato);--t:#fff;position:relative;display:flex;flex-direction:column;width:100%;height:178px;color:#2b0b1c;background:var(--paper);text-decoration:none;border-radius:3px 3px 0 0;overflow:hidden;box-shadow:inset -10px 0 0 #2b0b1c14;transition:transform .16s}
+.slot:nth-child(3n+1) .pack{height:206px}.slot:nth-child(4n+3) .pack{height:190px}
+a.pack:hover,button.pack:hover{transform:translateY(-8px)}
+.pack .top{flex:1;display:flex;align-items:center;padding:10px 12px;background:var(--c);color:var(--t);font:800 17px/1.1 var(--big);box-shadow:inset -10px 0 0 #0002;overflow-wrap:anywhere}
+.pack .bot{padding:10px 14px 12px 10px;font-size:15px;font-weight:700;line-height:1.2}
+.pack small{display:block;font-weight:500;font-size:13px;color:#74384f;margin-top:3px}
+.blister{display:grid;grid-template-columns:repeat(10,1fr);gap:3px;margin-top:8px}
+.blister i{height:8px;border-radius:4px;background:#e9d3d8}.blister i.on{background:var(--c)}
+button.pack{border:0;padding:0;text-align:left;align-items:stretch;justify-content:start;min-height:0;font-size:16px}
+
+/* колода */
+.deck{display:grid;grid-template-columns:200px 1fr;gap:clamp(20px,4vw,48px);align-items:center;margin-top:8px}
+.deck .pack{height:250px;border-radius:3px}
+.deck .top{font-size:20px}
+.games{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.games button{display:block;text-align:left;padding:16px;min-height:112px;border-radius:14px;color:#fff}
+.games b{display:block;font:800 17px/1.15 var(--big);margin-bottom:8px}
+.games span{font-weight:500;font-size:15px;line-height:1.3;display:block}
+.g1{background:var(--blue)}.g2{background:#b3202b}.g3{background:var(--yellow);color:#2b0b1c!important}
+.opts{display:flex;flex-wrap:wrap;gap:4px 24px;margin-top:14px}
+label.opt{display:flex;gap:10px;align-items:center;min-height:44px;cursor:pointer}
+input[type=checkbox]{width:22px;height:22px;accent-color:var(--tomato)}
+details{background:var(--card);border-radius:12px;margin-bottom:8px}
+summary{padding:14px 16px;font-weight:700;cursor:pointer;min-height:48px}
+summary span{font-weight:500;color:var(--soft);margin-left:8px}
+details>div{padding:0 16px 14px}
+dl{margin:10px 0 0;display:grid;grid-template-columns:minmax(120px,220px) 1fr;gap:8px 16px}
+dt{font-weight:700;overflow-wrap:anywhere}dd{margin:0}
+.know{color:var(--good)}
+
+/* раскладка */
+.play{overflow-x:clip;max-width:640px;margin-inline:auto}
+.hud{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px}
+.hud b{font:800 20px var(--big);font-variant-numeric:tabular-nums;display:block;line-height:1.2}
+.hud div{font-size:14px;color:var(--soft)}.hud div b{color:var(--ink)}
+.hud button{min-height:44px;padding:8px 14px}
+.bar{height:10px;border-radius:5px;background:var(--shade);overflow:hidden}.bar i{display:block;height:100%;width:100%;background:var(--tomato);transform-origin:left}
+.belt{height:176px;display:grid;place-items:center;position:relative;margin:12px 0 0}
+.belt::after{content:"";position:absolute;inset:auto 0 0;height:16px;border-radius:8px;background:repeating-linear-gradient(90deg,#2b0b1c 0 18px,#5a2a42 18px 22px)}
+.drug{width:min(330px,88%);min-height:112px;background:var(--paper);color:#2b0b1c;border-radius:4px;display:flex;align-items:center;padding:16px 76px 16px 20px;font:800 clamp(17px,5vw,22px)/1.15 "Golos Text",sans-serif;position:relative;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;z-index:2;border-left:16px solid var(--tomato);box-shadow:6px 6px 0 var(--shade);overflow-wrap:anywhere}
+.drug.in{animation:in .22s ease-out}@keyframes in{from{transform:translateX(70%);opacity:0}}
+.drug.go{transition:transform .26s ease-in,opacity .26s;pointer-events:none}
+.drug button{position:absolute;right:12px;top:50%;translate:0 -50%;width:48px;padding:0;border-radius:50%;background:#2b0b1c;color:#fff}
+.cab{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:var(--plum);padding:10px;border-radius:12px}
+.cab button{--c:var(--teal);background:var(--c);color:#fff;border-radius:6px;min-height:82px;padding:10px 8px 20px;flex-direction:column;position:relative;gap:3px;text-align:center;box-shadow:inset 0 -6px 0 #0003;overflow-wrap:anywhere}
+.cab button::after{content:"";position:absolute;bottom:10px;width:36px;height:6px;border-radius:3px;background:#fff}
+.cab small{font-weight:500;font-size:13px;line-height:1.2}
+.cab .y::after{background:#2b0b1c}
+.cab .y{color:#2b0b1c}
+.cab .over{outline:4px solid #fff}.cab .right{box-shadow:0 0 0 4px #fff,0 0 0 8px #0b7f77}.cab .wrong{opacity:.45}
+.cab [disabled]{cursor:default}
+.note{background:var(--card);border-radius:12px;padding:16px;margin-top:12px}
+.note h3{margin:0 0 6px;font-size:18px}.ok h3{color:var(--good)}.no h3{color:var(--bad)}
+.note button{margin-top:4px;width:100%}
+
+/* раннер */
+.run{position:relative;max-width:640px;margin-inline:auto;height:min(780px,calc(100dvh - 90px));min-height:500px;border-radius:18px;overflow:hidden;background:#7a0d1c;touch-action:none;color:#fff;user-select:none;-webkit-user-select:none}
+.run canvas{width:100%;height:100%;display:block}
+.run .hud{position:absolute;inset:12px 12px auto;margin:0;pointer-events:none}.run .hud>*{pointer-events:auto}
+.run .hud div,.run .hud div b{color:#fff}
+.run .hud button{background:#2b0b1c;color:#fff}
+.lives{display:flex;gap:5px}.lives i{width:30px;height:16px;border-radius:8px;background:linear-gradient(90deg,var(--yellow) 50%,#fff 50%)}.lives i.off{background:#0005}
+.q{position:absolute;inset:66px 12px auto;background:#2b0b1c;border-radius:14px;padding:12px;text-align:center}
+.q p{margin:0 auto 10px;font-weight:700;font-size:17px;line-height:1.25}
+.q div{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.q button{background:var(--paper);color:#2b0b1c;padding:6px 4px;font-size:13px;line-height:1.15;border-radius:8px;min-height:58px;overflow-wrap:anywhere;hyphens:auto}
+.q button.on{background:var(--yellow)}
+.say{position:absolute;inset:auto 12px 12px;background:var(--paper);color:#2b0b1c;border-radius:12px;padding:12px 14px;font-size:15px;line-height:1.35}
+.say b{display:block}.say.ok b{color:#08736b}.say.no b{color:#c2210f}
+.cover{position:absolute;inset:0;background:#2b0b1ce6;display:grid;place-content:center;justify-items:center;text-align:center;padding:24px;gap:12px}
+.cover h2{font:800 28px var(--big);margin:0}.cover p{margin:0;max-width:36ch}
+.cover button{background:var(--yellow);color:#2b0b1c;min-width:200px}
+
+/* карточки, итоги, редактор */
+.flash{width:100%;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;text-align:left;min-height:300px;background:var(--card);color:var(--ink);border-radius:16px;padding:24px;font-weight:500;gap:10px;line-height:1.45}
+.flash strong{font:800 clamp(22px,6vw,32px)/1.15 "Golos Text",sans-serif;overflow-wrap:anywhere}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+.score{font:800 clamp(48px,14vw,96px)/1 var(--big);margin:0}
+.miss{list-style:none;padding:0;margin:0 0 20px}.miss li{background:var(--card);border-radius:12px;padding:12px 16px;margin-bottom:8px}
+input[type=text],textarea{width:100%;font:16px/1.5 "Golos Text",sans-serif;padding:12px 14px;border-radius:10px;border:2px solid var(--ink);background:var(--card);color:var(--ink)}
+textarea{min-height:260px;resize:vertical}
+.field{display:block;margin-bottom:16px;font-weight:700}.field input,.field textarea{margin-top:6px;font-weight:400}
+[hidden]{display:none!important}
+@media(max-width:760px){.deck{grid-template-columns:1fr}.deck>.pack{display:none}.games{grid-template-columns:1fr}.games button{min-height:0}
+ dl{grid-template-columns:1fr;gap:2px}dd{margin-bottom:10px}}
+@media(max-width:420px){.rack{grid-template-columns:1fr 1fr;margin-inline:-6px}.pack .top{font-size:15px}.belt{height:150px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
