@@ -46,7 +46,7 @@ function home() {
         <button class="tile" data-do="start" data-mode="hard"><b>Сложная смена</b><span>120 секунд, 6 отделений${store.best.hard ? `. Рекорд ${num(store.best.hard)}` : ''}</span></button>
         <button class="tile" data-do="setup"><b>Тренировка</b><span>Без таймера и жизней</span></button>
         <button class="tile" data-do="start" data-mode="mistakes" ${bad ? '' : 'disabled'}><b>Ошибки</b><span>${bad ? plural(bad, 'пациент', 'пациента', 'пациентов') + ' на повторение' : 'Пока повторять нечего'}</span></button>
-        <button class="tile" data-do="atlas"><b>Справочник</b><span>Открыто ${known} из ${CASES.length}</span></button>
+        <button class="tile" data-do="atlas"><b>Справочник</b><span>Конспекты болезней, изучено ${known} из ${CASES.length}</span></button>
         <button class="tile" data-do="rating"><b>Рейтинг</b><span>Лучшие смены всех игроков</span></button>
         <button class="tile" data-do="account"><b>${me ? esc(me.nick) : 'Войти'}</b><span>${me ? 'Ваш аккаунт' : 'Чтобы попасть в рейтинг'}</span></button>
       </div>
@@ -85,17 +85,32 @@ function help() {
     </div>`);
 }
 
-function atlas() {
+const notes = (c) => `<dl class="notes"><dt>Суть</dt><dd>${c.about}</dd><dt>Диагностика</dt><dd>${c.tests}</dd><dt>Лечение</dt><dd>${c.care}</dd></dl>`;
+const guide = { dept: 'cardio', find: '' };
+function atlas(b) {
+  if (b?.dataset.dept) { guide.dept = b.dataset.dept; guide.find = ''; }
   screen('page', `
     <div class="sheet wide"><div class="top"><button class="link" data-do="home">Назад</button></div>
-      <h2>Справочник</h2><p>Диагноз открывается, когда вы верно направите такого пациента.</p>
-      ${ALL.map((id) => {
-        const list = CASES.filter((c) => c.dept === id), open = list.filter((c) => store.seen[c.id]?.[0]), d = DEPARTMENTS[id];
-        return `<section class="chapter" style="--c:${d.color}"><h3>${icon(d.icon)}${d.name}<small>${open.length} из ${list.length}</small></h3>
-          ${open.map((c) => `<details><summary><img src="${portrait(c)}" alt="">${c.dx}</summary><p>${who(c)}. ${c.complaint}. <em>${c.vitals}</em></p><p>${c.why}</p></details>`).join('')}
-          ${open.length < list.length ? `<p class="locked">${open.length ? 'Ещё не открыто' : 'Не открыто'}: ${list.length - open.length}</p>` : ''}</section>`;
-      }).join('')}
+      <h2>Справочник</h2><p>Конспекты по всем ${CASES.length} болезням. Галочкой отмечены те, где вы верно направили пациента.</p>
+      <label>Найти болезнь или симптом<input id="find" type="search" autocomplete="off" value="${esc(guide.find)}"></label>
+      <div class="chips">${ALL.map((id) => {
+        const list = CASES.filter((c) => c.dept === id), d = DEPARTMENTS[id];
+        return `<button style="--c:${d.color}" data-do="atlas" data-dept="${id}">${icon(d.icon)}<span>${d.name}</span><small>${list.filter((c) => store.seen[c.id]?.[0]).length} из ${list.length}</small></button>`;
+      }).join('')}</div>
+      <div id="found"></div>
     </div>`);
+  found();
+}
+const plain = (s) => s.toLowerCase().replace(/ё/g, 'е');
+function found() {
+  const words = plain(guide.find).split(/\s+/).filter(Boolean);
+  const list = CASES.filter((c) => (words.length
+    ? words.every((w) => plain(`${c.dx} ${c.complaint} ${c.why} ${c.about}`).includes(w)) : c.dept === guide.dept))
+    .sort((a, b) => (words.length ? plain(b.dx).includes(words[0]) - plain(a.dx).includes(words[0]) : 0) || a.dx.localeCompare(b.dx, 'ru'));
+  app.querySelectorAll('.chips button').forEach((b) => b.setAttribute('aria-pressed', !words.length && b.dataset.dept === guide.dept));
+  $('#found').innerHTML = list.map((c) => `<details class="illness" style="--c:${DEPARTMENTS[c.dept].color}"><summary><img src="${portrait(c)}" alt=""><span>${c.dx}</span>${store.seen[c.id]?.[0] ? '<b aria-label="изучено">✓</b>' : ''}</summary>
+    ${notes(c)}<p class="sample"><b>Пример.</b> ${who(c)}. ${c.complaint}. <em>${c.vitals}</em></p><p>${c.why}</p></details>`).join('')
+    || '<p>Ничего не нашлось. Попробуйте другое слово или его часть.</p>';
 }
 
 // ——— Смена ———
@@ -191,7 +206,7 @@ function verdict(r) {
   const life = shift.timed ? ', −1 жизнь' : '';
   const head = r.ok ? `Верно${r.points ? ` +${r.points}` : ''}` : (r.dept ? 'Неверно' : 'Время вышло') + life;
   $('#verdict').innerHTML = `<button class="verdict ${r.ok ? 'ok' : 'bad'}" data-do="next"><strong>${head}</strong>
-    <span><b>${c.dx}.</b> ${r.ok ? '' : `Нужное отделение: ${d.name.toLowerCase()}. `}${c.why}</span><em>Дальше</em></button>`;
+    <span><b>${c.dx}.</b> ${r.ok ? '' : `Нужное отделение: ${d.name.toLowerCase()}. `}${c.why}</span><em>Дальше</em></button><details class="more"><summary>Конспект</summary>${notes(c)}</details>`;
   $('.verdict').focus({ preventScroll: true });
   $('.verdict').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   hud();
@@ -227,7 +242,7 @@ function result() {
       ${byDept.map(([id, l]) => { const ok = l.filter((x) => x.ok).length, d = DEPARTMENTS[id]; return `<div class="score" style="--c:${d.color}"><span>${d.name}</span><i class="bar"><i style="width:${ok / l.length * 100}%"></i></i><span>${ok} из ${l.length}</span></div>`; }).join('')}
       <div class="again"><button class="go" data-do="${s.mode === 'mistakes' ? 'home' : 'start'}" data-mode="${s.mode}"><b>${s.mode === 'mistakes' ? 'В меню' : 'Ещё раз'}</b></button>
       ${s.mode === 'mistakes' ? '' : '<button class="tile" data-do="home"><b>В меню</b></button>'}</div>
-      ${wrong.length ? `<h3>Что повторить</h3>${wrong.map(({ case: c, dept }) => `<article class="miss" style="--c:${DEPARTMENTS[c.dept].color}"><img src="${portrait(c)}" alt=""><div><b>${c.dx}</b><p>${c.complaint}.</p><p>${c.why}</p><p class="route">${dept ? `Вы выбрали: ${DEPARTMENTS[dept].name.toLowerCase()}. ` : ''}Нужно: ${DEPARTMENTS[c.dept].name.toLowerCase()}.</p></div></article>`).join('')}` : ''}
+      ${wrong.length ? `<h3>Что повторить</h3>${wrong.map(({ case: c, dept }) => `<article class="miss" style="--c:${DEPARTMENTS[c.dept].color}"><img src="${portrait(c)}" alt=""><div><b>${c.dx}</b><p>${c.complaint}.</p><p>${c.why}</p><p class="route">${dept ? `Вы выбрали: ${DEPARTMENTS[dept].name.toLowerCase()}. ` : ''}Нужно: ${DEPARTMENTS[c.dept].name.toLowerCase()}.</p><details class="more"><summary>Конспект</summary>${notes(c)}</details></div></article>`).join('')}` : ''}
     </div>`);
   if (s.timed) submit(s);
   cloud.sync().catch(() => {});
@@ -385,6 +400,7 @@ app.addEventListener('click', (e) => {
   if (['setup', 'help', 'atlas', 'pick', 'home'].includes(b.dataset.do)) play('tap');
   actions[b.dataset.do](b);
 });
+app.addEventListener('input', (e) => { if (e.target.id === 'find') { guide.find = e.target.value; found(); } });
 app.addEventListener('submit', (e) => { e.preventDefault(); if (!e.target.querySelector('.go').disabled) sendForm(e.target); });
 addEventListener('keydown', (e) => {
   if (!shift || e.repeat) return;
@@ -392,7 +408,7 @@ addEventListener('keydown', (e) => {
   if (paused) return;
   const i = +e.key - 1;
   if (shift.phase === 'play' && shift.depts[i]) answer(shift.depts[i]);
-  else if (shift.phase === 'review' && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); next(); }
+  else if (shift.phase === 'review' && (e.key === 'Enter' || e.key === ' ') && !e.target.closest?.('details')) { e.preventDefault(); next(); }
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden && shift?.timed) pause(true); });
 

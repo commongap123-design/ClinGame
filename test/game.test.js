@@ -9,10 +9,12 @@ const calm = core.filter((c) => !c.urgent);
 
 test('база пациентов целая', () => {
   assert.equal(new Set(CASES.map((c) => c.id)).size, CASES.length);
+  assert.equal(new Set(CASES.map((c) => c.dx)).size, CASES.length);
+  for (const d of Object.keys(DEPARTMENTS)) assert.equal(CASES.filter((c) => c.dept === d).length, 50, d);
   for (const c of CASES) {
     assert.ok(DEPARTMENTS[c.dept], c.id);
     assert.ok(['м', 'ж'].includes(c.sex) && c.age >= 18, c.id);
-    for (const k of ['complaint', 'vitals', 'dx', 'why']) assert.ok(c[k]?.length > 2, `${c.id}.${k}`);
+    for (const k of ['complaint', 'vitals', 'dx', 'why', 'about', 'tests', 'care']) assert.ok(c[k]?.length > 2, `${c.id}.${k}`);
     assert.ok(!c.complaint.toLowerCase().includes(c.dx.toLowerCase()), `${c.id}: диагноз в жалобах`);
   }
 });
