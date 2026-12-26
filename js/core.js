@@ -10,7 +10,8 @@ const COLORS = ['var(--tomato)', 'var(--blue)', 'var(--yellow)', 'var(--teal)', 
 const Store = {
   s: { box: {}, miss: {}, best: {}, cases: {}, own: [], sound: true, timer: true, hints: true },
   load() { try { Object.assign(this.s, JSON.parse(localStorage.getItem('clingame') || '{}')); } catch { /* хранилище недоступно */ } },
-  save() { try { localStorage.setItem('clingame', JSON.stringify(this.s)); return true; } catch { return false; } },
+  write() { try { localStorage.setItem('clingame', JSON.stringify(this.s)); return true; } catch { return false; } },
+  save() { this.s.t = Date.now(); this.onSave?.(); return this.write(); }, // t — время записи, нужно облаку Telegram
   mark(item, ok) {
     const s = this.s;
     if (ok) { s.box[item.key] = Math.min(3, (s.box[item.key] || 0) + 1); delete s.miss[item.key]; }
@@ -54,6 +55,7 @@ function makeQuestion(d, item) {
   return { item, q: d.askBack ? `${d.askBack}«${c.n}»?` : `Кто из них относится к группе «${c.n}»?`, a: shuffle([item, ...names]).map(x => ({ t: x.name, ok: x === item })), why };
 }
 
+const Share = { fn: null }; // задаётся в telegram.js
 let stopGame = null; // останавливает текущую игру при уходе с экрана
 function results(d, r) {
   stopGame = null; SND.end();
@@ -61,8 +63,9 @@ function results(d, r) {
   app.innerHTML = `<section class="play"><h1>${r.title}</h1><p class="score">${r.score}</p>
     <p>${rec ? 'Новый рекорд. ' : 'Рекорд: ' + (Store.s.best[d.id + ':' + r.game] || 0) + '. '}${r.text}</p>
     ${r.miss.length ? `<h2>Что повторить</h2><ul class="miss">${r.miss.map(m => `<li><b>${esc(m.title)}</b><br>${esc(m.why)}</li>`).join('')}</ul>` : '<p>Ни одной ошибки.</p>'}
-    <div class="row"><button id="again">Сыграть ещё</button><a class="btn ghost" href="#deck-${esc(d.id)}" id="back">${r.back || 'К колоде'}</a></div></section>`;
+    <div class="row">${Share.fn ? '<button id="share">Поделиться</button>' : ''}<button id="again">Сыграть ещё</button><a class="btn ghost" href="#deck-${esc(d.id)}" id="back">${r.back || 'К колоде'}</a></div></section>`;
   $('#again').onclick = r.again;
+  if (Share.fn) $('#share').onclick = () => Share.fn(`Мой счёт в ClinGame: ${r.score}${d.n ? ', колода «' + d.n + '»' : ''}. Сможешь больше?`, d.id);
   $('#back').onclick = e => { e.preventDefault(); route(); };
   scrollTo(0, 0);
 }

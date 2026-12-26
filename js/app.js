@@ -84,9 +84,9 @@ function route() {
   if (d) deckView(d); else if (h === 'new') editor(); else home();
   scrollTo(0, 0);
 }
+function paintSound() { const b = $('#sound'); b.textContent = Store.s.sound ? 'Звук вкл.' : 'Звук выкл.'; b.setAttribute('aria-pressed', Store.s.sound); }
 {
-  const b = $('#sound'), paint = () => { b.textContent = Store.s.sound ? 'Звук вкл.' : 'Звук выкл.'; b.setAttribute('aria-pressed', Store.s.sound); };
-  b.onclick = () => { Store.s.sound = !Store.s.sound; Store.save(); paint(); SND.tick(); }; paint();
+  $('#sound').onclick = () => { Store.s.sound = !Store.s.sound; Store.save(); paintSound(); SND.tick(); }; paintSound();
   $('.logo').onclick = () => { if (['', '#home'].includes(location.hash)) route(); };
   addEventListener('hashchange', route); route();
 }
