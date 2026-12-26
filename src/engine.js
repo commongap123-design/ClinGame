@@ -97,12 +97,13 @@ export class Shift {
     if (this.phase !== 'play') return null;
     const c = this.current;
     const ok = dept === c.dept;
+    const sec = Math.round(this.elapsed * 1000) / 1000; // с той же точностью счёт проверяет сервер
     let points = 0;
     if (ok) {
       this.combo++;
       this.bestCombo = Math.max(this.bestCombo, this.combo);
       if (this.timed) {
-        const speed = 50 * Math.max(0, 1 - this.elapsed / RULES.speedWindow);
+        const speed = 50 * Math.max(0, 1 - sec / RULES.speedWindow);
         const mult = 1 + 0.1 * Math.min(this.combo - 1, 10);
         points = Math.round((100 + speed) * mult);
         this.score += points;
@@ -111,7 +112,7 @@ export class Shift {
       this.combo = 0;
       if (this.timed) this.lives--;
     }
-    this.last = { case: c, dept, ok, points };
+    this.last = { case: c, dept, ok, points, sec };
     this.log.push(this.last);
     this.phase = 'review';
     return this.last;

@@ -6,6 +6,7 @@ import { icon, portrait } from './sprites.js';
 import { play } from './sound.js';
 import { rank, recordAnswer, recordShift, save, store } from './store.js';
 import { createScene } from './scene.js';
+import * as cloud from './cloud.js';
 
 const app = document.getElementById('app'), flash = document.getElementById('flash');
 const $ = (sel) => app.querySelector(sel);
@@ -19,6 +20,7 @@ const who = (c) => `${c.sex === 'м' ? 'Мужчина' : 'Женщина'}, ${y
 const clock = (s) => { s = Math.ceil(s); return `${String(s / 60 | 0).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
 const TITLES = { shift: 'Ночная смена', hard: 'Сложная смена', train: 'Тренировка', mistakes: 'Работа над ошибками' };
 
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 let scene, shift = null, paused = false, busy = false, trainDepts = [...CORE];
 
 function screen(name, html) {
@@ -35,7 +37,7 @@ const soundButton = () => `<button class="square" data-do="sound" aria-pressed="
 function home() {
   shift = null; paused = false;
   scene.home();
-  const r = rank(store.xp), bad = store.mistakes.length, known = CASES.filter((c) => store.seen[c.id]?.[0]).length;
+  const me = cloud.player(), r = rank(store.xp), bad = store.mistakes.length, known = CASES.filter((c) => store.seen[c.id]?.[0]).length;
   screen('home', `
     <header class="brand"><h1>ClinGame</h1><p>Ночь в приёмном. Решите, в какое отделение направить пациента.</p></header>
     <section class="menu">
@@ -45,10 +47,12 @@ function home() {
         <button class="tile" data-do="setup"><b>Тренировка</b><span>Без таймера и жизней</span></button>
         <button class="tile" data-do="start" data-mode="mistakes" ${bad ? '' : 'disabled'}><b>Ошибки</b><span>${bad ? plural(bad, 'пациент', 'пациента', 'пациентов') + ' на повторение' : 'Пока повторять нечего'}</span></button>
         <button class="tile" data-do="atlas"><b>Справочник</b><span>Открыто ${known} из ${CASES.length}</span></button>
+        <button class="tile" data-do="rating"><b>Рейтинг</b><span>Лучшие смены всех игроков</span></button>
+        <button class="tile" data-do="account"><b>${me ? esc(me.nick) : 'Войти'}</b><span>${me ? 'Ваш аккаунт' : 'Чтобы попасть в рейтинг'}</span></button>
       </div>
       <div class="rank"><span>${r.name}</span><i class="bar"><i style="width:${r.progress * 100}%"></i></i><span>${r.next ? `${num(r.next[0] - store.xp)} до звания «${r.next[1]}»` : `${num(store.xp)} очков`}</span></div>
       <div class="foot"><button class="link" data-do="help">Как играть</button>${soundButton()}</div>
-      <p class="note">Учебная игра. Не используйте её для диагностики и лечения.</p>
+      <p class="note">Учебная игра, случаи пока не проверены врачом. Не используйте её для диагностики и лечения.</p>
     </section>`);
 }
 
@@ -101,6 +105,7 @@ function start(mode) {
   const cases = mode === 'mistakes' ? store.mistakes.map((id) => BY_ID[id]).filter(Boolean) : CASES.filter((c) => depts.includes(c.dept));
   if (!cases.length) return;
   busy = true;
+  const ticket = mode === 'shift' || mode === 'hard' ? cloud.startShift(mode).catch(() => null) : null;
   play('start');
   document.body.dataset.screen = 'enter';
   scene.home();
@@ -109,6 +114,7 @@ function start(mode) {
     busy = false; paused = false;
     shift = new Shift(mode, cases);
     shift.depts = depts;
+    shift.ticket = ticket;
     gameScreen();
     showPatient();
   });
@@ -216,18 +222,150 @@ function result() {
   const byDept = ALL.map((id) => [id, s.log.filter((l) => l.case.dept === id)]).filter(([, l]) => l.length);
   screen('page', `
     <div class="sheet"><h2>${TITLES[s.mode]}</h2><p>${why}${s.lost ? ` Не дождались приёма: ${s.lost}.` : ''}</p>
-      ${s.timed ? `<div class="total"><strong>${num(s.score)}</strong><span>${isBest ? 'Новый рекорд' : `Рекорд ${num(store.best[s.mode])}`}</span></div>` : ''}
+      ${s.timed ? `<div class="total"><strong>${num(s.score)}</strong><span>${isBest ? 'Новый рекорд' : `Рекорд ${num(store.best[s.mode])}`}</span></div><p id="place" aria-live="polite"></p>` : ''}
       <dl class="facts"><div><dt>Верно</dt><dd>${right} из ${s.log.length}</dd></div><div><dt>Лучшее комбо</dt><dd>x${s.bestCombo}</dd></div><div><dt>Звание</dt><dd>${rank(store.xp).name}</dd></div></dl>
       ${byDept.map(([id, l]) => { const ok = l.filter((x) => x.ok).length, d = DEPARTMENTS[id]; return `<div class="score" style="--c:${d.color}"><span>${d.name}</span><i class="bar"><i style="width:${ok / l.length * 100}%"></i></i><span>${ok} из ${l.length}</span></div>`; }).join('')}
       <div class="again"><button class="go" data-do="${s.mode === 'mistakes' ? 'home' : 'start'}" data-mode="${s.mode}"><b>${s.mode === 'mistakes' ? 'В меню' : 'Ещё раз'}</b></button>
       ${s.mode === 'mistakes' ? '' : '<button class="tile" data-do="home"><b>В меню</b></button>'}</div>
       ${wrong.length ? `<h3>Что повторить</h3>${wrong.map(({ case: c, dept }) => `<article class="miss" style="--c:${DEPARTMENTS[c.dept].color}"><img src="${portrait(c)}" alt=""><div><b>${c.dx}</b><p>${c.complaint}.</p><p>${c.why}</p><p class="route">${dept ? `Вы выбрали: ${DEPARTMENTS[dept].name.toLowerCase()}. ` : ''}Нужно: ${DEPARTMENTS[c.dept].name.toLowerCase()}.</p></div></article>`).join('')}` : ''}
     </div>`);
+  if (s.timed) submit(s);
+  cloud.sync().catch(() => {});
+}
+
+// ——— Рейтинг и аккаунт ———
+async function submit(s) {
+  const el = $('#place');
+  const say = (html) => { el.innerHTML = html; };
+  if (!cloud.player()) return say('<button class="link" data-do="account">Войдите</button>, чтобы следующие смены попадали в рейтинг.');
+  if (!s.score) return say('Без верных ответов смена в рейтинг не идёт.');
+  say('Отправляем результат в рейтинг…');
+  const id = await s.ticket;
+  if (!id) return say('Смена не попала в рейтинг: в её начале не было связи с сервером.');
+  const log = s.log.map((l) => [l.case.id, l.dept, l.sec]);
+  for (let attempt = 0; ; attempt++) {
+    try { await cloud.finishShift(id, log); break; } catch (e) {
+      if (!e.retry || attempt === 3) return say(esc(e.message) + '.');
+      await new Promise((r) => setTimeout(r, 1500 * 2 ** attempt));
+    }
+  }
+  try {
+    const mine = (await cloud.leaderboard(s.mode, false)).find((r) => r.me);
+    say(`${mine ? `Вы на ${num(mine.place)}-м месте с результатом ${num(mine.score)}.` : 'Результат принят.'} <button class="link" data-do="rating" data-mode="${s.mode}">Открыть рейтинг</button>`);
+  } catch { say('Результат принят в рейтинг.'); }
+}
+
+const board = { mode: 'shift', week: false };
+async function rating(b) {
+  if (b?.dataset.mode) board.mode = b.dataset.mode;
+  if (b?.dataset.week) board.week = b.dataset.week === '1';
+  const { mode, week } = board;
+  const tab = (attr, on, name) => `<button data-do="rating" ${attr} aria-pressed="${on}">${name}</button>`;
+  screen('page', `
+    <div class="sheet"><div class="top"><button class="link" data-do="home">Назад</button></div>
+      <h2>Рейтинг</h2>
+      <div class="tabs">${tab('data-mode="shift"', mode === 'shift', 'Ночная смена')}${tab('data-mode="hard"', mode === 'hard', 'Сложная смена')}</div>
+      <div class="tabs">${tab('data-week="0"', !week, 'За всё время')}${tab('data-week="1"', week, 'За 7 дней')}</div>
+      <div id="board" aria-live="polite"><p>Загружаем…</p></div>
+    </div>`);
+  const el = $('#board');
+  try {
+    const rows = await cloud.leaderboard(mode, week);
+    el.innerHTML = (rows.length ? `<ol class="board">${rows.map((r) => `<li class="${r.me ? 'me' : ''}"><b>${num(r.place)}</b><span>${esc(r.nick)}${r.me ? ' (вы)' : ''}</span><small>${r.correct} из ${r.answered}</small><strong>${num(r.score)}</strong></li>`).join('')}</ol>` : '<p>Здесь пока никого. Отработайте смену и займите первое место.</p>')
+      + (cloud.player() ? '' : '<p class="join"><button class="link" data-do="account">Войдите</button>, чтобы попасть в рейтинг.</p>');
+  } catch (e) { el.innerHTML = `<p>${esc(e.message)}.</p><button class="tile" data-do="rating"><b>Повторить</b></button>`; }
+}
+
+const FORMS = {
+  login: { title: 'Вход', go: 'Войти', pass: 'Пароль', links: [['register', 'Создать аккаунт'], ['recover', 'Забыли пароль?']] },
+  register: { title: 'Новый аккаунт', go: 'Создать аккаунт', pass: 'Пароль, от 8 символов', links: [['login', 'Уже есть аккаунт']] },
+  recover: { title: 'Новый пароль', go: 'Сменить пароль', pass: 'Новый пароль, от 8 символов', links: [['login', 'Вспомнили пароль? Войти']] },
+};
+function account(b) {
+  const me = cloud.player();
+  if (me) {
+    return screen('page', `
+      <div class="sheet"><div class="top"><button class="link" data-do="home">Назад</button></div>
+        <h2>${esc(me.nick)}</h2><p>${rank(store.xp).name}, ${plural(store.xp, 'очко', 'очка', 'очков')} за всё время. Прогресс сохраняется в аккаунте и доступен на любом устройстве.</p>
+        <button class="tile" data-do="rating"><b>Рейтинг</b></button>
+        <button class="tile" data-do="logout"><b>Выйти</b></button>
+        <button class="link danger" data-do="remove">Удалить аккаунт и все результаты</button>
+        <p id="problem" class="problem" role="alert"></p>
+      </div>`);
+  }
+  const kind = b?.dataset.form ?? 'login', f = FORMS[kind], typed = $('#nick')?.value ?? '';
+  screen('page', `
+    <form class="sheet" data-form="${kind}" novalidate><div class="top"><button type="button" class="link" data-do="home">Назад</button></div>
+      <h2>${f.title}</h2>
+      ${kind === 'register' ? '<p>Ник увидят все в рейтинге, поэтому не пишите настоящее имя. Почта не нужна. Прогресс с этого устройства перейдёт в аккаунт.</p>' : ''}
+      <label>Ник<input id="nick" name="username" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="16" value="${esc(typed)}"></label>
+      ${kind === 'recover' ? '<label>Код восстановления<input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX"></label>' : ''}
+      <label>${f.pass}<input id="pass" type="password" name="password" autocomplete="${kind === 'login' ? 'current-password' : 'new-password'}"></label>
+      <p id="problem" class="problem" role="alert"></p>
+      <button class="go"><b>${f.go}</b></button>
+      <div class="links">${f.links.map(([to, name]) => `<button type="button" class="link" data-do="account" data-form="${to}">${name}</button>`).join('')}</div>
+    </form>`);
+  $('#nick').focus();
+}
+async function sendForm(form) {
+  const kind = form.dataset.form, nick = cloud.cleanNick($('#nick').value), pass = $('#pass').value, go = form.querySelector('.go');
+  const problem = (t) => { const e = form.querySelector('#problem'); e.textContent = t; };
+  const wrong = cloud.nickProblem(nick) || (kind !== 'login' && pass.length < 8 ? 'Пароль должен быть не короче 8 символов' : !pass ? 'Введите пароль' : '');
+  if (wrong) return problem(wrong);
+  problem('');
+  go.disabled = true;
+  try {
+    const code = kind === 'login' ? null : kind === 'register' ? await cloud.register(nick, pass) : await cloud.recover(nick, pass, $('#code').value);
+    // Код показываем сразу: он уже действует, даже если вход следом не удастся
+    if (code) showCode(code);
+    await cloud.login(nick, pass).catch((e) => { if (!code) throw e; });
+    await cloud.sync().catch(() => {});
+    if (!code && form.isConnected) home();
+  } catch (e) { problem(e.message); go.disabled = false; }
+}
+function showCode(code) {
+  screen('page', `
+    <div class="sheet"><h2>Сохраните код</h2>
+      <p>Если забудете пароль, войти поможет только этот код. Запишите его или сделайте снимок экрана: больше мы его не покажем.</p>
+      <output class="code">${esc(code)}</output>
+      <button class="tile" data-do="copy" data-code="${esc(code)}"><b>Скопировать</b></button>
+      <button class="go" data-do="home"><b>Код сохранён, продолжить</b></button>
+    </div>`);
+}
+// Опасные кнопки срабатывают со второго нажатия
+function sure(b, text) {
+  if (b.dataset.sure) return true;
+  b.dataset.sure = 1;
+  (b.querySelector('b') ?? b).textContent = text;
+  return false;
+}
+async function leave(b) {
+  if (!b.dataset.sure) {
+    b.disabled = true;
+    try { await cloud.sync(); } catch {
+      b.disabled = false;
+      $('#problem').textContent = 'Нет связи: последние результаты ещё не сохранены в аккаунте и при выходе пропадут.';
+      return sure(b, 'Всё равно выйти');
+    }
+  }
+  await cloud.logout();
+  home();
+}
+async function remove(b) {
+  if (!sure(b, 'Удалить навсегда? Нажмите ещё раз')) return;
+  b.disabled = true;
+  try { await cloud.removeAccount(); home(); } catch (e) { b.disabled = false; $('#problem').textContent = e.message; }
 }
 
 // ——— Управление ———
 const actions = {
-  home, setup, help, atlas, next,
+  home, setup, help, atlas, next, rating, account, remove,
+  logout: leave,
+  copy: async (b) => {
+    let done = true;
+    try { await navigator.clipboard.writeText(b.dataset.code); } catch { done = false; }
+    b.querySelector('b').textContent = done ? 'Скопировано' : 'Не вышло, выделите код и скопируйте вручную';
+  },
   start: (b) => start(b.dataset.mode),
   answer: (b) => answer(b.dataset.dept),
   pause: () => pause(true),
@@ -247,6 +385,7 @@ app.addEventListener('click', (e) => {
   if (['setup', 'help', 'atlas', 'pick', 'home'].includes(b.dataset.do)) play('tap');
   actions[b.dataset.do](b);
 });
+app.addEventListener('submit', (e) => { e.preventDefault(); if (!e.target.querySelector('.go').disabled) sendForm(e.target); });
 addEventListener('keydown', (e) => {
   if (!shift || e.repeat) return;
   if (e.key === 'Escape') return pause(!paused);
@@ -275,4 +414,7 @@ document.fonts.load('700 40px Handjet', 'Кard').catch(() => {}).then(() => {
   scene = createScene(document.getElementById('scene'));
   home();
   requestAnimationFrame(loop);
+  cloud.restore().then(() => cloud.sync()).catch(() => {}).then(() => {
+    if (cloud.player() && document.body.dataset.screen === 'home') home();
+  });
 });

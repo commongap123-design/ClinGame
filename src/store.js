@@ -1,5 +1,5 @@
 const KEY = 'clingame.v1';
-const EMPTY = { best: { shift: 0, hard: 0 }, xp: 0, shifts: 0, seen: {}, mistakes: [], sound: true };
+const EMPTY = { best: { shift: 0, hard: 0 }, xp: 0, shifts: 0, seen: {}, mistakes: [], sound: true, owner: null };
 
 function load() {
   try {
@@ -10,6 +10,28 @@ function load() {
 export const store = load();
 export function save() {
   try { localStorage.setItem(KEY, JSON.stringify(store)); } catch { /* без хранилища играем без сохранения */ }
+}
+
+// Забыть прогресс игрока на этом устройстве (выход из аккаунта)
+export function forget() {
+  Object.assign(store, structuredClone(EMPTY), { sound: store.sound });
+  save();
+}
+export function mergeProgress(a, b) {
+  const seen = {}, mistakes = [], count = (s) => (s ? s[0] + s[1] : 0);
+  for (const id of new Set([...Object.keys(a.seen), ...Object.keys(b.seen)])) {
+    const x = a.seen[id], y = b.seen[id];
+    seen[id] = [0, 1].map((i) => Math.max(x?.[i] ?? 0, y?.[i] ?? 0));
+    // Исправлена ошибка или нет, знает та сторона, где пациента видели больше раз
+    if ((count(x) >= count(y) ? a : b).mistakes.includes(id)) mistakes.push(id);
+  }
+  return {
+    seen, mistakes, xp: Math.max(a.xp, b.xp), shifts: Math.max(a.shifts, b.shifts),
+    best: { shift: Math.max(a.best.shift, b.best.shift), hard: Math.max(a.best.hard, b.best.hard) },
+  };
+}
+export function merge(remote) {
+  if (remote) Object.assign(store, mergeProgress(store, { ...EMPTY, ...remote, best: { ...EMPTY.best, ...remote.best } }));
 }
 
 export const RANKS = [
