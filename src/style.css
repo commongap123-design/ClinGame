@@ -173,3 +173,4 @@ svg.px{width:26px;height:26px;display:block}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}#flash{display:none}}
 @media(max-height:700px) and (max-width:899px){.patient{grid-template-columns:64px minmax(0,1fr);padding:10px;min-height:0}.patient img{width:64px;height:64px}.game{gap:8px}[data-n="6"] .dept{min-height:58px}}
 @media(max-width:380px){.chips{gap:4px}.chips button{gap:0 4px;padding:6px 4px}.chips svg.px{width:16px;height:16px}}
+#place .tile{width:100%;margin-top:12px;color:#fff}
